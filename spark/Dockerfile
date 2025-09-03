@@ -45,12 +45,16 @@ WORKDIR ${SPARK_HOME}
 ENV SPARK_VERSION=3.5.6
 ENV SPARK_MAJOR_VERSION=3.5
 ENV ICEBERG_VERSION=1.9.0
+ENV OPENLINEAGE_VERSION=1.37.0
 
 # Download spark
 RUN mkdir -p ${SPARK_HOME} \
  && curl https://dlcdn.apache.org/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop3.tgz -o spark-${SPARK_VERSION}-bin-hadoop3.tgz \
  && tar xvzf spark-${SPARK_VERSION}-bin-hadoop3.tgz --directory /opt/spark --strip-components 1 \
  && rm -rf spark-${SPARK_VERSION}-bin-hadoop3.tgz
+
+# Download open-lineage
+RUN curl https://repo1.maven.org/maven2/io/openlineage/openlineage-spark_2.12/${OPENLINEAGE_VERSION}/openlineage-spark_2.12-${OPENLINEAGE_VERSION}.jar -Lo /opt/spark/jars/openlineage-spark_2.12-${OPENLINEAGE_VERSION}.jar
 
 # Download iceberg spark runtime
 RUN curl https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-${SPARK_MAJOR_VERSION}_2.12/${ICEBERG_VERSION}/iceberg-spark-runtime-${SPARK_MAJOR_VERSION}_2.12-${ICEBERG_VERSION}.jar -Lo /opt/spark/jars/iceberg-spark-runtime-${SPARK_MAJOR_VERSION}_2.12-${ICEBERG_VERSION}.jar
@@ -104,9 +108,10 @@ RUN echo '#! /bin/sh' >> /bin/pyspark-notebook \
  && echo "pyspark" >> /bin/pyspark-notebook \
  && chmod u+x /bin/pyspark-notebook
 
-RUN mkdir -p /root/.ipython/profile_default/startup
-COPY ipython/startup/00-prettytables.py /root/.ipython/profile_default/startup
-COPY ipython/startup/README /root/.ipython/profile_default/startup
+# Don't enable `%%sql` magic as it creates Spark session in advance and setting props from notebook doesn't work
+#RUN mkdir -p /root/.ipython/profile_default/startup
+#COPY ipython/startup/00-prettytables.py /root/.ipython/profile_default/startup
+#COPY ipython/startup/README /root/.ipython/profile_default/startup
 
 COPY spark-defaults.conf /opt/spark/conf
 ENV PATH="/opt/spark/sbin:/opt/spark/bin:${PATH}"
@@ -119,4 +124,5 @@ COPY .pyiceberg.yaml /root/.pyiceberg.yaml
 COPY entrypoint.sh .
 
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["notebook"]
+#CMD ["notebook"]
+CMD ["jupyter notebook --notebook-dir=/home/iceberg/notebooks --ip='*' --NotebookApp.token='' --NotebookApp.password='' --port=8888 --no-browser --allow-root"]
